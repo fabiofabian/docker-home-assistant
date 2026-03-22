@@ -1,0 +1,98 @@
+# Arquivo de Configuração do Frigate
+# Full reference: https://docs.frigate.video/configuration/
+
+mqtt:
+  # Endereço do seu broker MQTT. Como está no mesmo docker-compose,
+  # podemos usar o nome do serviço 'mosquitto'.
+  host: mosquitto
+  port: 1883
+  # Se você configurar um usuário e senha no mosquitto, adicione aqui
+  # user: mqtt_user
+  # password: mqtt_password
+
+database:
+  path: /config/frigate.db
+
+# Configurações do detector de objetos.
+# Inicialmente configurado para CPU. A iGPU será usada se o hardware for detectado.
+# Para forçar o uso da iGPU AMD com OpenVINO, você pode tentar a configuração abaixo,
+# mas requer que os drivers e o VA-API estejam corretamente instalados e acessíveis
+# para o contêiner do Docker.
+detectors:
+  cpu:
+    type: cpu
+    num_threads: 3 # Ajuste conforme a quantidade de núcleos da sua CPU
+  # Exemplo para AMD iGPU (EXPERIMENTAL - use se a CPU não for suficiente)
+  # openvino:
+  #   type: openvino
+  #   device: iGPU
+  #   model:
+  #     path: /usr/lib/openvino_2022.3.0.920/model/ssdlite_mobilenet_v2.xml
+
+ffmpeg:
+  # Parâmetros globais do FFmpeg, se necessário
+  # hwaccel_args: -hwaccel vaapi -hwaccel_device /dev/dri/renderD128 -hwaccel_output_format yuv420p
+
+cameras:
+  # Nome da sua câmera (sem espaços ou caracteres especiais)
+  camera_escritorio_fabio:
+    ffmpeg:
+      inputs:
+        # Stream de alta qualidade para gravação contínua e eventos
+        - path: rtsp://{FRIGATE_RTSP_USER}:{FRIGATE_RTSP_PASSWORD}@{FRIGATE_RTSP_HOST}:554/stream1
+          roles:
+            - record
+        # Stream de baixa qualidade para detecção de objetos (economiza recursos)
+        - path: path: rtsp://{FRIGATE_RTSP_USER}:{FRIGATE_RTSP_PASSWORD}@{FRIGATE_RTSP_HOST}:554/stream2
+          roles:
+            - detect
+    
+    # Configura a detecção para o stream de baixa resolução
+    detect:
+      width: 640
+      height: 360
+      fps: 5 # Analisa 5 frames por segundo
+
+    # O que detectar
+    objects:
+      track:
+        - person
+        - cat
+        - dog
+
+    # Gravação contínua (24/7)
+    record:
+      enabled: true
+      retain:
+        days: 30 # Guarda as gravações por 30 dias
+        mode: all # Grava o tempo todo
+    
+    # Gravação de eventos (quando um objeto é detectado)
+    # Estes são gravados em alta qualidade porque usam o stream com o role 'record'
+    events:
+      retain:
+        default: 14 # Guarda os clipes de eventos por 14 dias
+        mode: motion
+    
+    # Snapshots
+    snapshots:
+      enabled: true
+      timestamp: true
+      bounding_box: true
+
+ui:
+  # Ordena as câmeras na interface
+  camera_order:
+    - camera_escritorio_fabio
+
+# Configuração para o proxy WebRTC (go2rtc)
+# Disponibiliza ambos os streams na interface para visualização ao vivo
+go2rtc:
+  streams:
+    # Adiciona sufixos para diferenciar os streams na UI do Frigate
+    camera_escritorio_fabio_hd:
+      - rtsp://{FRIGATE_RTSP_USER}:{FRIGATE_RTSP_PASSWORD}@{FRIGATE_RTSP_HOST}:554/stream1
+    camera_escritorio_fabio_ld:
+      - rtsp://{FRIGATE_RTSP_USER}:{FRIGATE_RTSP_PASSWORD}@{FRIGATE_RTSP_HOST}:554/stream2
+  webrtc:
+    listen: ":8555"

@@ -1,0 +1,52 @@
+services:
+  homeassistant:
+    container_name: homeassistant
+    image: "ghcr.io/home-assistant/home-assistant:stable"
+    volumes:
+      - ./home-assistant/config:/config
+      - /etc/localtime:/etc/localtime:ro
+    ports:
+      - "8123:8123"
+    restart: unless-stopped
+    network_mode: host
+
+  mosquitto:
+    container_name: mosquitto
+    image: eclipse-mosquitto:2
+    volumes:
+      - ./mosquitto/config:/mosquitto/config
+      - ./mosquitto/data:/mosquitto/data
+      - ./mosquitto/log:/mosquitto/log
+    ports:
+      - "1883:1883"
+    restart: unless-stopped
+
+  frigate:
+    container_name: frigate
+    privileged: true # Necessário para acesso ao hardware
+    restart: unless-stopped
+    image: ghcr.io/blakeblackshear/frigate:stable
+    shm_size: '1g' # Aumenta a memória compartilhada, importante para o Frigate
+    environment:
+      FRIGATE_RTSP_USER: ${FRIGATE_RTSP_USER}
+      FRIGATE_RTSP_PASSWORD: ${FRIGATE_RTSP_PASSWORD}
+      FRIGATE_RTSP_HOST: ${FRIGATE_RTSP_HOST}
+
+    devices:
+      # Tenta mapear o dispositivo da iGPU AMD. Isso funciona no Linux/WSL2.
+      # Se o Docker Desktop estiver usando o backend WSL2, isso pode funcionar.
+      # Caso contrário, o Frigate usará a CPU.
+      - /dev/dri:/dev/dri
+    volumes:
+      - /etc/localtime:/etc/localtime:ro
+      - ./frigate/config/config.yml:/config/config.yml
+      - ./frigate/media:/media/frigate
+      # Se você tiver um dispositivo Coral USB no futuro, descomente a linha abaixo
+      # - /dev/bus/usb:/dev/bus/usb
+    ports:
+      - "5000:5000"
+      - "8554:8554" # WebRTC
+      - "8555:8555/tcp" # WebRTC
+      - "8555:8555/udp" # WebRTC
+    depends_on:
+      - mosquitto

@@ -1,0 +1,20 @@
+# Arquivo de variáveis de ambiente com senhas e IPs
+.env
+
+# Ignora os diretórios de dados e logs do Mosquitto
+mosquitto/data/
+mosquitto/log/
+
+# Ignora o banco de dados e as mídias geradas pelo Frigate
+frigate/media/
+frigate/config/frigate.db
+
+# A pasta de configuração do Home Assistant contém muitos dados sensíveis.
+# O ideal é ignorar tudo e versionar apenas os arquivos de configuração
+# YAML principais, se desejar, mas nunca o arquivo secrets.yaml.
+# Por segurança e simplicidade, estamos ignorando a pasta inteira.
+home-assistant/config/
+
+# Arquivos de sistema operacional
+.DS_Store
+Thumbs.db
